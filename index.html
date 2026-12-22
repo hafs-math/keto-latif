@@ -547,7 +547,7 @@
     <div class="card-title"><span>نسخة احتياطية</span></div>
     <div class="row-end">
       <button class="btn btn-outline btn-sm" id="exportBtn">⬇️ تصدير JSON</button>
-      <button class="btn btn-outline btn-sm" id="importBtn">⬆️ استعادة نسخة</button>
+      <button class="btn btn-outline btn-sm" id="importBtn">⬆️ استيراد بياناتي من كلود</button>
     </div>
     <input type="file" id="importFile" accept="application/json,.json" style="display:none" />
   </div>
@@ -2946,11 +2946,11 @@
     if (!inc || !hasData(inc)) return toast('لا توجد بيانات في الملف');
     var n = Object.keys(inc.days).length;
     askConfirm('استعادة نسخة', 'الملف فيه ' + n + ' يوم. ستُدمج مع بياناتك، وأي يوم موجود في الملف يحلّ محلّ الموجود عندك. هل تتابع؟', function(){
-      Object.keys(inc.days).forEach(function(k){ S.days[k] = inc.days[k]; });
-      var have = {};
-      S.customFoods.forEach(function(f){ have[f.name] = 1; });
-      inc.customFoods.forEach(function(f){ if (!have[f.name]) S.customFoods.push(f); });
-      touch(); renderAll(); toast('استُعيدت النسخة ✓');
+      var keep = S.days || {};                       // استيراد كامل: الأيام والإعدادات والمكتبة
+      S = inc;
+      Object.keys(keep).forEach(function(k){ if (!S.days[k]) S.days[k] = keep[k]; });
+      touch(); toast('استُوردت بياناتك كاملة ✓');
+      setTimeout(function(){ location.reload(); }, 600);
     });
   }
 
