@@ -3087,6 +3087,23 @@ function kgInitUI(){
   $('kgDown').onclick = function(){ $('kgSave').onclick(); kgDown(false); };
   $('kgAuto').onchange = function(){ KG.auto = this.checked; kgCfg(); };
 }
+document.addEventListener('click', function(ev){
+  var el = ev.target.closest ? ev.target.closest('#kgSave,#kgUp,#kgDown') : null;
+  if (!el) return;
+  ev.preventDefault();
+  var v = ($('kgTok').value || '').trim();
+  if (v && v.indexOf('•') < 0) KG.tok = v;
+  KG.gist = ($('kgGist').value || '').trim();
+  KG.auto = $('kgAuto') ? $('kgAuto').checked : true;
+  kgCfg();
+  $('kgTok').value = KG.tok ? '••••••••••••' : '';
+  if (el.id === 'kgSave'){ toast('حُفظ ✓'); kgState('حُفظ المفتاح'); return; }
+  if (el.id === 'kgUp')   return kgUp(false);
+  if (el.id === 'kgDown') return kgDown(false);
+}, true);
+document.addEventListener('change', function(ev){
+  if (ev.target && ev.target.id === 'kgAuto'){ KG.auto = ev.target.checked; kgCfg(); }
+}, true);
 window.KG_INIT = function(){ try { kgInitUI(); } catch(e){} };
 window.KG_AUTOSTART = function(){
   if (location.search.indexOf('nosync') >= 0){ KG.auto = false; kgCfg(); return; }
