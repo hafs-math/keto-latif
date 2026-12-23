@@ -3042,6 +3042,12 @@ function kgDown(quiet){
   }).then(function(txt){
     var inc = migrate(JSON.parse(txt));
     if (!inc) throw new Error('ملف غير صالح');
+    var nRemote = Object.keys(inc.days || {}).length, nLocal = Object.keys(S.days || {}).length;
+    if (nRemote === 0 && nLocal > 0){            // السحابة فارغة: لا تمحُ الجهاز، بل ارفع إليه
+      kgState('السحابة فارغة — رفعتُ بيانات هذا الجهاز بدلاً من محوها');
+      KG.busy = false;
+      return kgUp(quiet);
+    }
     var keep = S.days || {}, mine = S.customFoods || [];
     S = inc; S.days = S.days || {}; S.customFoods = S.customFoods || [];
     Object.keys(keep).forEach(function(k){                 /* دمج آمن: الأغنى يبقى */
