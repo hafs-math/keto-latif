@@ -545,6 +545,30 @@
   </div>
 
   <div class="card">
+    <div class="card-title"><span>☁️ مزامنة أجهزتي</span></div>
+    <div style="font-size:.78rem;opacity:.75;line-height:1.9;margin-bottom:10px">
+      تُحفظ بياناتك في ملفٍّ سرّي داخل حسابك في GitHub، فتراها في كل أجهزتك.
+      ضع المفتاح مرّة واحدة في كل جهاز؛ ورقم الملف يُكتشف وحده فلا تتعدّد النسخ.
+    </div>
+    <input id="kgTok" type="password" placeholder="مفتاح الوصول ghp_..." autocomplete="off"
+      style="width:100%;box-sizing:border-box;padding:10px;margin:6px 0;border:1.5px solid #d8dee6;
+             border-radius:11px;font-family:monospace;font-size:.78rem;direction:ltr" />
+    <input id="kgGist" placeholder="رقم الملف (يُكتشف تلقائياً)" autocomplete="off"
+      style="width:100%;box-sizing:border-box;padding:10px;margin:0 0 10px;border:1.5px solid #d8dee6;
+             border-radius:11px;font-family:monospace;font-size:.78rem;direction:ltr" />
+    <div class="row-end">
+      <button class="btn btn-outline btn-sm" id="kgSave">حفظ المفتاح</button>
+      <button class="btn btn-outline btn-sm" id="kgUp">⬆️ رفع بياناتي</button>
+      <button class="btn btn-outline btn-sm" id="kgDown">⬇️ جلب بياناتي</button>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:.8rem;font-weight:700">
+      <input type="checkbox" id="kgAuto" style="width:18px;height:18px" />
+      مزامنة تلقائية عند الفتح وبعد كل تغيير
+    </label>
+    <div id="kgState" style="font-size:.76rem;opacity:.75;margin-top:9px;line-height:1.8"></div>
+  </div>
+
+  <div class="card">
     <div class="card-title"><span>نسخة احتياطية</span></div>
     <div class="row-end">
       <button class="btn btn-outline btn-sm" id="exportBtn">⬇️ تصدير JSON</button>
@@ -1122,7 +1146,7 @@
     try { if (dbNs) dbNs.doc('diag/'+uid('e_')).set({ where:where, msg:String(err && err.message || err),
       at:new Date().toISOString(), ua:navigator.userAgent.slice(0,120) }); } catch(e){}
   }
-  function touch(){ S.updated = Date.now(); saveLocal(); if (ready){ clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, 700); } }
+  function touch(){ S.updated = Date.now(); saveLocal(); kgAutoPush(); if (ready){ clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, 700); } }
   function pushNow(){
     if (!ready || !docRef || S.updated === lastPushed) return;
     var payload = unfreeze(S); if (!payload) return;
@@ -2941,7 +2965,134 @@
     } else fallback();
   }
 
-  function importBackup(text){
+  /* ====== مزامنة عبر Gist — بالمنطق المصحَّح ====== */
+var KG = { tok:'', gist:'', auto:false, busy:false };
+var KG_FILE = 'keto-data.json';
+try {
+  KG.tok  = localStorage.getItem('kt_gh_tok')  || '';
+  KG.gist = localStorage.getItem('kt_gh_gist') || '';
+  KG.auto = localStorage.getItem('kt_gh_auto') !== '0';   // التلقائية مفعَّلة افتراضاً
+} catch(e){}
+function kgCfg(){
+  try {
+    localStorage.setItem('kt_gh_tok', KG.tok);
+    localStorage.setItem('kt_gh_gist', KG.gist);
+    localStorage.setItem('kt_gh_auto', KG.auto ? '1' : '0');
+  } catch(e){}
+}
+function kgState(m){ var el = $('kgState'); if (el) el.textContent = m; }
+function kgApi(path, opts){
+  opts = opts || {};
+  opts.headers = { 'Authorization':'Bearer ' + KG.tok, 'Accept':'application/vnd.github+json' };
+  return fetch('https://api.github.com' + path, opts).then(function(r){
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  });
+}
+/* يبحث عن ملف موجود قبل أن ينشئ جديداً، فلا تتعدّد الملفات */
+function kgFind(){
+  if (KG.gist) return Promise.resolve(KG.gist);
+  return kgApi('/gists?per_page=100').then(function(list){
+    for (var i = 0; i < list.length; i++)
+      if (list[i].files && list[i].files[KG_FILE]) return (KG.gist = list[i].id);
+    return '';
+  }).catch(function(){ return ''; });
+}
+function kgBody(){
+  var f = {}; f[KG_FILE] = { content: JSON.stringify(S) };
+  return JSON.stringify({ description:'كيتو لطيف — نسخة بياناتي', public:false, files:f });
+}
+function kgUp(quiet){
+  if (!KG.tok){ if (!quiet) toast('ضع المفتاح أولاً'); return Promise.resolve(); }
+  if (KG.busy) return Promise.resolve();
+  KG.busy = true; kgState('جارٍ الرفع…');
+  return kgFind().then(function(id){
+    return id ? kgApi('/gists/' + id, { method:'PATCH', body:kgBody() })
+              : kgApi('/gists', { method:'POST', body:kgBody() });
+  }).then(function(g){
+    KG.gist = g.id; kgCfg();
+    if ($('kgGist')) $('kgGist').value = g.id;
+    kgState('رُفعت بياناتك ✓ ' + new Date().toLocaleString('ar-SA'));
+    if (!quiet) toast('رُفعت بياناتك ✓');
+  }).catch(function(e){
+    kgState('تعذّر الرفع: ' + e.message);
+    if (!quiet) toast('تعذّر الرفع');
+  }).then(function(){ KG.busy = false; });
+}
+function kgScore(d){                       /* كم في اليوم من تسجيل فعليّ */
+  var n = 0;
+  (function walk(v){
+    if (v == null || v === 0 || v === '' || v === false) return;
+    if (typeof v === 'object'){ Object.keys(v).forEach(function(k){ walk(v[k]); }); return; }
+    n++;
+  })(d);
+  return n;
+}
+function kgDown(quiet){
+  if (!KG.tok){ if (!quiet) toast('ضع المفتاح أولاً'); return Promise.resolve(); }
+  if (KG.busy) return Promise.resolve();
+  KG.busy = true; kgState('جارٍ الجلب…');
+  return kgFind().then(function(id){
+    if (!id) throw new Error('لا يوجد ملف بعد — ارفع مرّة');
+    return kgApi('/gists/' + id);
+  }).then(function(g){
+    var f = g.files && g.files[KG_FILE];
+    if (!f) throw new Error('لا يوجد ملف');
+    return f.truncated && f.raw_url ? fetch(f.raw_url).then(function(r){ return r.text(); }) : f.content;
+  }).then(function(txt){
+    var inc = migrate(JSON.parse(txt));
+    if (!inc) throw new Error('ملف غير صالح');
+    var keep = S.days || {}, mine = S.customFoods || [];
+    S = inc; S.days = S.days || {}; S.customFoods = S.customFoods || [];
+    Object.keys(keep).forEach(function(k){                 /* دمج آمن: الأغنى يبقى */
+      if (!S.days[k] || kgScore(keep[k]) > kgScore(S.days[k])) S.days[k] = keep[k];
+    });
+    var have = {};
+    S.customFoods.forEach(function(x){ have[x.name] = 1; });
+    mine.forEach(function(x){ if (!have[x.name]) S.customFoods.push(x); });
+    saveLocal();
+    try { renderAll(); } catch(e){}                        /* تحديث الشاشة بلا إعادة تحميل */
+    var nR = Object.keys(inc.days || {}).length, nL = Object.keys(S.days || {}).length;
+    kgState('وصلت بياناتك ✓ (السحابة ' + nR + ' يوماً · عندك الآن ' + nL + ')');
+    if (!quiet) toast('وصلت بياناتك ✓');
+    KG.busy = false;
+    return kgUp(true);                                     /* أعِد رفع المدموج فتستوي الأجهزة */
+  }).catch(function(e){
+    kgState('تعذّر الجلب: ' + e.message);
+    if (!quiet) toast('تعذّر الجلب');
+    KG.busy = false;
+  });
+}
+var kgTimer = null;
+function kgAutoPush(){
+  if (!KG.auto || !KG.tok) return;
+  clearTimeout(kgTimer);
+  kgTimer = setTimeout(function(){ kgUp(true); }, 2500);
+}
+function kgInitUI(){
+  if (!$('kgTok')) return;
+  $('kgTok').value = KG.tok ? '••••••••••••' : '';
+  $('kgGist').value = KG.gist;
+  $('kgAuto').checked = KG.auto;
+  kgState(KG.tok ? ('المزامنة مهيّأة' + (KG.auto ? ' · تلقائية' : '')) : 'لم تُهيَّأ بعد');
+  $('kgSave').onclick = function(){
+    var v = $('kgTok').value.trim();
+    if (v && v.indexOf('•') < 0) KG.tok = v;
+    KG.gist = $('kgGist').value.trim();
+    KG.auto = $('kgAuto').checked;
+    kgCfg(); $('kgTok').value = KG.tok ? '••••••••••••' : '';
+    toast('حُفظ ✓');
+  };
+  $('kgUp').onclick   = function(){ $('kgSave').onclick(); kgUp(false); };
+  $('kgDown').onclick = function(){ $('kgSave').onclick(); kgDown(false); };
+  $('kgAuto').onchange = function(){ KG.auto = this.checked; kgCfg(); };
+}
+window.KG_AUTOSTART = function(){
+  if (location.search.indexOf('nosync') >= 0){ KG.auto = false; kgCfg(); return; }
+  if (KG.auto && KG.tok) kgDown(true);
+};
+
+function importBackup(text){
     var inc;
     try { inc = migrate(JSON.parse(text)); } catch(e){ return toast('الملف غير صالح'); }
     if (!inc || !hasData(inc)) return toast('لا توجد بيانات في الملف');
@@ -4294,6 +4445,10 @@
 })();
 </script>
 <script>
+window.addEventListener('load', function(){
+  try { KG_AUTOSTART(); } catch(e){}
+  setTimeout(function(){ try { kgInitUI(); } catch(e){} }, 300);
+});
 if ('serviceWorker' in navigator) window.addEventListener('load', function(){
   navigator.serviceWorker.register('sw.js').catch(function(){});
 });

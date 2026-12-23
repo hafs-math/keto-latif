@@ -1,5 +1,5 @@
 /* كيتو لطيف — عامل الخدمة: يجعل التطبيق قابلاً للتثبيت ويعمل بلا إنترنت */
-var CACHE = 'keto-v1';
+var CACHE = 'keto-v2';
 var ASSETS = ['./', './index.html', './manifest.webmanifest',
               './icon-192.png', './icon-512.png'];
 self.addEventListener('install', function(e){
