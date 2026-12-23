@@ -3122,9 +3122,14 @@ function importBackup(text){
     if (!inc || !hasData(inc)) return toast('لا توجد بيانات في الملف');
     var n = Object.keys(inc.days).length;
     askConfirm('استعادة نسخة', 'الملف فيه ' + n + ' يوم. ستُدمج مع بياناتك، وأي يوم موجود في الملف يحلّ محلّ الموجود عندك. هل تتابع؟', function(){
-      var keep = S.days || {};                       // استيراد كامل: الأيام والإعدادات والمكتبة
-      S = inc;
-      Object.keys(keep).forEach(function(k){ if (!S.days[k]) S.days[k] = keep[k]; });
+      var keep = S.days || {}, mineF = S.customFoods || [];
+      S = inc; S.days = S.days || {}; S.customFoods = S.customFoods || [];
+      Object.keys(keep).forEach(function(k){            // الأغنى يبقى، فلا يُمحى تسجيل
+        if (!S.days[k] || kgScore(keep[k]) > kgScore(S.days[k])) S.days[k] = keep[k];
+      });
+      var haveF = {};
+      S.customFoods.forEach(function(x){ haveF[x.name] = 1; });
+      mineF.forEach(function(x){ if (!haveF[x.name]) S.customFoods.push(x); });
       touch(); toast('استُوردت بياناتك كاملة ✓');
       setTimeout(function(){ location.reload(); }, 600);
     });
