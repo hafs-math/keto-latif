@@ -3087,6 +3087,7 @@ function kgInitUI(){
   $('kgDown').onclick = function(){ $('kgSave').onclick(); kgDown(false); };
   $('kgAuto').onchange = function(){ KG.auto = this.checked; kgCfg(); };
 }
+window.KG_INIT = function(){ try { kgInitUI(); } catch(e){} };
 window.KG_AUTOSTART = function(){
   if (location.search.indexOf('nosync') >= 0){ KG.auto = false; kgCfg(); return; }
   if (KG.auto && KG.tok) kgDown(true);
@@ -4447,7 +4448,8 @@ function importBackup(text){
 <script>
 window.addEventListener('load', function(){
   try { KG_AUTOSTART(); } catch(e){}
-  setTimeout(function(){ try { kgInitUI(); } catch(e){} }, 300);
+  setTimeout(function(){ try { window.KG_INIT(); } catch(e){} }, 200);
+  setTimeout(function(){ try { window.KG_INIT(); } catch(e){} }, 1200);
 });
 if ('serviceWorker' in navigator) window.addEventListener('load', function(){
   navigator.serviceWorker.register('sw.js').catch(function(){});
